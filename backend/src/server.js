@@ -29,22 +29,10 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(cookieParser());
 if (!env.isProd) app.use(morgan("dev"));
 
-// connect once and reuse the connection
-let dbPromise;
-function ensureDB() {
-    if (!dbPromise) {
-        dbPromise = connectDB().catch((err) => {
-            dbPromise = null; // retry on the next request
-            throw err;
-        });
-    }
-    return dbPromise;
-}
-
-// every request waits for the database
+// every request makes sure the database is connected
 app.use(async (req, res, next) => {
     try {
-        await ensureDB();
+        await connectDB();
         next();
     } catch (err) {
         console.error("DB connection failed:", err.message);
@@ -71,9 +59,9 @@ process.on("unhandledRejection", (reason) => {
     console.error("Unhandled rejection:", reason);
 });
 
-// runs only on computer, not on Vercel
+// runs only on your computer, not on Vercel
 if (require.main === module) {
-    ensureDB()
+    connectDB()
         .then(() => {
             app.listen(env.port, () => {
                 console.log(`Server listening on http://localhost:${env.port} (${env.nodeEnv})`);
